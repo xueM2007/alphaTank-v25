@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TANK TROUBLE 2 · 9-Player AI Arena</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 14px 18px 20px;
+      background: #ffffff;
+      color: #18181b;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+      display: flex;
+      justify-content: center;
+    }
+    .page {
+      width: 100%;
+      max-width: 1140px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 10px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      font-size: 12px;
+      color: #475569;
+    }
+    .toolbar-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+    .toolbar button {
+      cursor: pointer;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #1e293b;
+      border-radius: 5px;
+      padding: 4px 9px;
+      font-size: 12px;
+      font-weight: 600;
+      transition: all 0.12s ease;
+    }
+    .toolbar button:hover { border-color: #64748b; background: #f1f5f9; }
+    .toolbar button.active {
+      background: #18181b;
+      color: #ffffff;
+      border-color: #18181b;
+    }
+    .toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+      user-select: none;
+      margin-left: 4px;
+    }
+    .human-banner {
+      display: none;
+      margin-bottom: 8px;
+      padding: 6px 12px;
+      background: #fef3c7;
+      border: 1px solid #f59e0b;
+      border-radius: 6px;
+      font-size: 12px;
+      color: #92400e;
+      font-weight: 600;
+    }
+    .tt-header {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      padding: 0 2px 6px;
+      gap: 12px;
+    }
+    .tt-title {
+      font-size: 20px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      color: #111827;
+    }
+    .tt-mid {
+      font-size: 13px;
+      font-weight: 700;
+      color: #1f2937;
+    }
+    .tt-mid span.sub {
+      color: #6b7280;
+      font-weight: 600;
+      margin-left: 6px;
+    }
+    .tt-right {
+      font-size: 12px;
+      color: #6b7280;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .tt-clock {
+      font-size: 14px;
+      font-weight: 800;
+      color: #111827;
+    }
+    .stage {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 280px;
+      gap: 14px;
+      align-items: stretch;
+    }
+    @media (max-width: 920px) {
+      .stage { grid-template-columns: 1fr; }
+    }
+    .maze-box {
+      border: 2.5px solid #18181b;
+      background: #e6e6e6;
+      position: relative;
+      aspect-ratio: 9 / 6;
+      overflow: hidden;
+    }
+    canvas#ttCanvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .round-toast {
+      position: absolute;
+      left: 50%;
+      top: 14px;
+      transform: translateX(-50%);
+      padding: 5px 14px;
+      border-radius: 999px;
+      background: rgba(24, 24, 27, 0.86);
+      color: #ffffff;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      pointer-events: none;
+      display: none;
+      white-space: nowrap;
+    }
+    .score-panel {
+      border: 1.5px solid #d1d5db;
+      background: #ffffff;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .score-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      border-bottom: 1px solid #e5e7eb;
+      padding-bottom: 6px;
+      margin-bottom: 6px;
+    }
+    .score-head strong {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 0.4px;
+      color: #111827;
+    }
+    .score-head span {
+      font-size: 10px;
+      color: #6b7280;
+    }
+    .score-list {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      flex: 1;
+      justify-content: space-between;
+    }
+    .score-row {
+      display: grid;
+      grid-template-columns: 16px 34px 1fr 34px 28px;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 4px;
+      border-bottom: 1px solid #f3f4f6;
+      font-size: 13px;
+      transition: opacity 0.2s ease;
+    }
+    .score-row:last-child { border-bottom: none; }
+    .score-row.dead { opacity: 0.44; }
+    .rank-num {
+      font-size: 12px;
+      font-weight: 800;
+      color: #6b7280;
+      text-align: center;
+    }
+    .rank-num.top1 { color: #d97706; }
+    .row-name {
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .row-kills {
+      font-size: 11px;
+      color: #6b7280;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      text-align: right;
+    }
+    .row-wins {
+      font-size: 15px;
+      font-weight: 900;
+      color: #111827;
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+    .bottom-strip {
+      margin-top: 10px;
+      padding: 8px 6px 2px;
+      border-top: 1px solid #e5e7eb;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      overflow-x: auto;
+    }
+    .strip-label {
+      flex-shrink: 0;
+      font-size: 10px;
+      line-height: 1.25;
+      font-weight: 800;
+      color: #6b7280;
+      letter-spacing: 0.4px;
+      padding-right: 6px;
+    }
+    .strip-fighters {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex: 1;
+      gap: 10px;
+      min-width: 720px;
+    }
+    .strip-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 72px;
+      transition: opacity 0.2s ease;
+    }
+    .strip-item.dead { opacity: 0.44; }
+    .strip-top {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .strip-score {
+      font-size: 18px;
+      font-weight: 900;
+      color: #111827;
+      font-variant-numeric: tabular-nums;
+    }
+    .strip-name {
+      font-size: 11px;
+      font-weight: 700;
+      margin-top: 2px;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <span>人数：</span>
+        <button id="cnt9" class="active" onclick="setPlayerCount(9)">9人</button>
+        <button id="cnt4" onclick="setPlayerCount(4)">4人</button>
+        <button id="cnt2" onclick="setPlayerCount(2)">2人</button>
+        <span style="margin-left:6px">模式：</span>
+        <button id="roleAI" class="active" onclick="setHumanMode(false)">纯 AI 观战</button>
+        <button id="roleHuman" onclick="setHumanMode(true)">人类加入 (<span id="humanVsLabel">1v8 AI</span>)</button>
+      </div>
+      <div class="toolbar-group">
+        <span>倍速：</span>
+        <button class="spd" data-s="0.5" onclick="setSpeed(0.5)">0.5x</button>
+        <button class="spd active" data-s="1" onclick="setSpeed(1)">1x</button>
+        <button class="spd" data-s="2" onclick="setSpeed(2)">2x</button>
+        <button class="spd" data-s="4" onclick="setSpeed(4)">4x</button>
+        <button id="btnPause" onclick="togglePause()">暂停</button>
+        <button onclick="advanceRound(false)">下一局</button>
+        <button onclick="resetMatch()">重开50局</button>
+        <label><input type="checkbox" id="chkRays" /> 反弹瞄准线</label>
+      </div>
+    </div>
+
+    <div class="human-banner" id="humanBanner">
+      人类操控已激活（最后一位选手）：方向键或 WASD 移动转向，空格开火！
+    </div>
+
+    <div class="tt-header">
+      <div class="tt-title">TANK TROUBLE 2</div>
+      <div class="tt-mid" id="headerMid">9-player Free-for-all <span class="sub">game 1/50</span></div>
+      <div class="tt-right">
+        <span id="mazeInfo">maze #460 · 9×6</span>
+        <span class="tt-clock" id="clockText">0:00.0</span>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="maze-box">
+        <canvas id="ttCanvas" width="810" height="540"></canvas>
+        <div class="round-toast" id="roundToast"></div>
+      </div>
+
+      <aside class="score-panel">
+        <div class="score-head">
+          <strong>SCORE</strong>
+          <span>match total · K = kills</span>
+        </div>
+        <div class="score-list" id="scoreList"></div>
+      </aside>
+    </div>
+
+    <div class="bottom-strip">
+      <div class="strip-label">MATCH TOTAL<br /><span id="stripGames">GAMES 1-50</span></div>
+      <div class="strip-fighters" id="stripFighters"></div>
+    </div>
+  </div>
+
+  <script src="./tt2_engine.js"></script>
+  <script src="./bots/rivals.js"></script>
+  <script src="./bots/gpt_god.js"></script>
+  <script>
+    const E = window.TT2Engine;
+    const { RIVAL_DEFS } = window.TT2Rivals;
+    const GOD_BOT = window.TT2GodBot;
+
+    const canvas = document.getElementById("ttCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let activeCount = 9;
+    let humanEnabled = false;
+    let speedMul = 1;
+    let paused = false;
+    let match = null;
+    let particles = [];
+    let roundDonePending = false;
+    const keys = { left: false, right: false, up: false, down: false, shoot: false };
+    const mouse = { active: false, x: 405, y: 270, leftDown: false, rightDown: false, fireQueued: false };
+
+    function miniTankSVG(color) {
+      return `
+        <svg width="32" height="16" viewBox="0 0 36 18" aria-hidden="true">
+          <rect x="3" y="8" width="22" height="7" rx="2.5" fill="${color}" stroke="#111827" stroke-width="1.3"/>
+          <rect x="6" y="12.5" width="16" height="3.5" rx="1.5" fill="#1f2937"/>
+          <circle cx="9.5" cy="14.2" r="1.1" fill="#9ca3af"/>
+          <circle cx="14" cy="14.2" r="1.1" fill="#9ca3af"/>
+          <circle cx="18.5" cy="14.2" r="1.1" fill="#9ca3af"/>
+          <path d="M9 8 L11 4 L19 4 L21 8 Z" fill="${color}" stroke="#111827" stroke-width="1.2"/>
+          <rect x="19" y="4.8" width="13" height="2.4" rx="1" fill="${color}" stroke="#111827" stroke-width="1.1"/>
+        </svg>`;
+    }
+
+    function buildRoster() {
+      const all = [GOD_BOT, ...RIVAL_DEFS].slice(0, activeCount).map((d, idx) => {
+        if (humanEnabled && idx === activeCount - 1) {
+          return { ...d, name: "YOU (Human)", color: "#dc2626", isHuman: true, createBot: null };
+        }
+        return { ...d, isHuman: false };
+      });
+      return all;
+    }
+
+    function resetMatch() {
+      match = new E.TT2Match(buildRoster(), {
+        maxGames: 50,
+        baseSeed: 100 + Math.floor(Math.random() * 900),
+      });
+      particles = [];
+      roundDonePending = false;
+      document.getElementById("roundToast").style.display = "none";
+      updateHeader();
+      renderScoreUI();
+    }
+
+    function advanceRound(fromAuto) {
+      if (!match) return;
+      if (fromAuto) {
+        if (match.gameNum >= match.maxGames) {
+          match.gameNum = 1;
+          match.fighters.forEach(f => { f.wins = 0; f.kills = 0; f.selfKills = 0; });
+        } else {
+          match.gameNum++;
+        }
+      }
+      particles = [];
+      roundDonePending = false;
+      document.getElementById("roundToast").style.display = "none";
+      match.startRound(100 + Math.floor(Math.random() * 900));
+      updateHeader();
+      renderScoreUI();
+    }
+
+    function syncModeUI() {
+      document.getElementById("cnt9").classList.toggle("active", activeCount === 9);
+      document.getElementById("cnt4").classList.toggle("active", activeCount === 4);
+      document.getElementById("cnt2").classList.toggle("active", activeCount === 2);
+      document.getElementById("roleAI").classList.toggle("active", !humanEnabled);
+      document.getElementById("roleHuman").classList.toggle("active", humanEnabled);
+      document.getElementById("humanVsLabel").textContent = `1v${activeCount - 1} AI`;
+      const banner = document.getElementById("humanBanner");
+      banner.style.display = humanEnabled ? "block" : "none";
+      canvas.style.cursor = humanEnabled ? "crosshair" : "default";
+      if (humanEnabled) {
+        banner.innerHTML = `人类对战已开启：<strong>YOU (Human · 亮红色坦克)</strong> vs <strong>${activeCount - 1} 个 AI</strong> —— <strong>鼠标移动</strong>控制转向与前进（靠近坦克可原地转向，<strong>右键</strong>倒车），<strong>左键</strong>开火！（也兼容 WASD / 方向键 + 空格）`;
+      }
+    }
+
+    function setPlayerCount(count) {
+      activeCount = count;
+      syncModeUI();
+      resetMatch();
+    }
+
+    function setHumanMode(human) {
+      humanEnabled = human;
+      syncModeUI();
+      resetMatch();
+    }
+
+    function setSpeed(s) {
+      speedMul = s;
+      document.querySelectorAll(".spd").forEach(b => b.classList.toggle("active", Number(b.dataset.s) === s));
+    }
+
+    function togglePause() {
+      paused = !paused;
+      document.getElementById("btnPause").textContent = paused ? "继续" : "暂停";
+    }
+
+    function spawnBurst(x, y, color) {
+      for (let i = 0; i < 28; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const s = 1.0 + Math.random() * 4.5;
+        particles.push({
+          x, y,
+          vx: Math.cos(a) * s,
+          vy: Math.sin(a) * s,
+          life: 1.0,
+          decay: 0.025 + Math.random() * 0.02,
+          size: 2 + Math.random() * 3.5,
+          color: i % 3 === 0 ? "#18181b" : color,
+        });
+      }
+    }
+
+    function updateHeader() {
+      const modeTitle = humanEnabled
+        ? `Human vs ${activeCount - 1} AI`
+        : (activeCount === 2 ? "1v1 AI Duel" : `${activeCount}-player Free-for-all`);
+      document.getElementById("headerMid").innerHTML =
+        `${modeTitle} <span class="sub">game ${match.gameNum}/${match.maxGames}</span>`;
+      document.getElementById("mazeInfo").textContent = `maze #${match.mazeSeed} · ${E.COLS}×${E.ROWS}`;
+      document.getElementById("stripGames").textContent = `GAMES 1-${match.maxGames}`;
+    }
+
+    function updateClock() {
+      const sec = match.roundFrames / 60;
+      const mins = Math.floor(sec / 60);
+      const rem = (sec - mins * 60).toFixed(1).padStart(4, "0");
+      document.getElementById("clockText").textContent = `${mins}:${rem}`;
+    }
+
+    function renderScoreUI() {
+      const ranked = [...match.fighters].sort((a, b) => (b.wins - a.wins) || (b.kills - a.kills));
+      const aliveByIdx = new Map(match.tanks.map(t => [t.idx, t.alive]));
+
+      document.getElementById("scoreList").innerHTML = ranked.map((f, i) => {
+        const deadCls = aliveByIdx.get(f.idx) === false ? "dead" : "";
+        return `
+          <div class="score-row ${deadCls}">
+            <div class="rank-num ${i === 0 ? 'top1' : ''}">${i + 1}</div>
+            <div>${miniTankSVG(f.color)}</div>
+            <div class="row-name" style="color:${f.color}">${f.name}</div>
+            <div class="row-kills">K${f.kills}</div>
+            <div class="row-wins">${f.wins}</div>
+          </div>`;
+      }).join("");
+
+      document.getElementById("stripFighters").innerHTML = match.fighters.map(f => {
+        const deadCls = aliveByIdx.get(f.idx) === false ? "dead" : "";
+        return `
+          <div class="strip-item ${deadCls}">
+            <div class="strip-top">
+              ${miniTankSVG(f.color)}
+              <span class="strip-score">${f.wins}</span>
+            </div>
+            <div class="strip-name" style="color:${f.color}">${f.name}</div>
+          </div>`;
+      }).join("");
+    }
+
+    function drawFrame() {
+      ctx.fillStyle = "#e6e6e6";
+      ctx.fillRect(0, 0, E.W, E.H);
+
+      ctx.strokeStyle = "rgba(0,0,0,0.035)";
+      ctx.lineWidth = 1;
+      for (let c = 1; c < E.COLS; c++) {
+        ctx.beginPath(); ctx.moveTo(c * E.CELL, 0); ctx.lineTo(c * E.CELL, E.H); ctx.stroke();
+      }
+      for (let r = 1; r < E.ROWS; r++) {
+        ctx.beginPath(); ctx.moveTo(0, r * E.CELL); ctx.lineTo(E.W, r * E.CELL); ctx.stroke();
+      }
+
+      if (document.getElementById("chkRays").checked) {
+        for (const tk of match.tanks) {
+          if (!tk.alive) continue;
+          const mx = tk.x + Math.cos(tk.angle) * (E.TANK_RADIUS + 4);
+          const my = tk.y + Math.sin(tk.angle) * (E.TANK_RADIUS + 4);
+          const segs = E.traceRay(mx, my, tk.angle, 320, 2, match.maze);
+          ctx.save();
+          ctx.strokeStyle = tk.color;
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 1.3;
+          ctx.setLineDash([4, 4]);
+          ctx.beginPath();
+          segs.forEach((s, idx) => {
+            if (idx === 0) ctx.moveTo(s.x1, s.y1);
+            ctx.lineTo(s.x2, s.y2);
+          });
+          ctx.stroke();
+          ctx.restore();
+        }
+      }
+
+      ctx.strokeStyle = "#1f1f1f";
+      ctx.lineWidth = 4.6;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      const wallSegs = match.maze.wallSegs;
+      for (let i = 0; i < wallSegs.length; i++) {
+        const s = wallSegs[i];
+        ctx.moveTo(s.x1, s.y1);
+        ctx.lineTo(s.x2, s.y2);
+      }
+      ctx.stroke();
+
+      ctx.fillStyle = "#111111";
+      for (let i = 0; i < match.bullets.length; i++) {
+        const b = match.bullets[i];
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, E.BULLET_RADIUS, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      for (const tk of match.tanks) {
+        if (!tk.alive) continue;
+        ctx.save();
+        ctx.translate(tk.x, tk.y);
+        ctx.rotate(tk.angle);
+
+        ctx.fillStyle = "rgba(0,0,0,0.18)";
+        ctx.fillRect(-11, -8, 24, 20);
+
+        ctx.fillStyle = "#1f2937";
+        ctx.fillRect(-12, -11, 24, 4);
+        ctx.fillRect(-12, 7, 24, 4);
+
+        ctx.fillStyle = tk.color;
+        ctx.strokeStyle = "#111827";
+        ctx.lineWidth = 1.6;
+        ctx.fillRect(-11, -9, 22, 18);
+        ctx.strokeRect(-11, -9, 22, 18);
+
+        ctx.fillStyle = tk.color;
+        ctx.fillRect(4, -2.6, 15, 5.2);
+        ctx.strokeRect(4, -2.6, 15, 5.2);
+
+        ctx.beginPath();
+        ctx.arc(-1, 0, 6.2, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.font = "bold 11px -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillStyle = "rgba(255,255,255,0.78)";
+        ctx.fillText(tk.name, tk.x + 0.7, tk.y - 18.3);
+        ctx.fillStyle = tk.color;
+        ctx.fillText(tk.name, tk.x, tk.y - 19);
+      }
+
+      for (const p of particles) {
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.fillRect(p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+      }
+      ctx.globalAlpha = 1;
+
+      if (humanEnabled && mouse.active) {
+        ctx.save();
+        ctx.strokeStyle = "#dc2626";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(mouse.x, mouse.y, 7, 0, Math.PI * 2);
+        ctx.moveTo(mouse.x - 11, mouse.y);
+        ctx.lineTo(mouse.x - 4, mouse.y);
+        ctx.moveTo(mouse.x + 4, mouse.y);
+        ctx.lineTo(mouse.x + 11, mouse.y);
+        ctx.moveTo(mouse.x, mouse.y - 11);
+        ctx.lineTo(mouse.x, mouse.y - 4);
+        ctx.moveTo(mouse.x, mouse.y + 4);
+        ctx.lineTo(mouse.x, mouse.y + 11);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function mapKey(code) {
+      if (code === "ArrowLeft" || code === "KeyA") return "left";
+      if (code === "ArrowRight" || code === "KeyD") return "right";
+      if (code === "ArrowUp" || code === "KeyW") return "up";
+      if (code === "ArrowDown" || code === "KeyS") return "down";
+      if (code === "Space") return "shoot";
+      return null;
+    }
+
+    window.addEventListener("keydown", e => {
+      if (!humanEnabled) return;
+      const k = mapKey(e.code);
+      if (k) { e.preventDefault(); keys[k] = true; }
+    });
+    window.addEventListener("keyup", e => {
+      if (!humanEnabled) return;
+      const k = mapKey(e.code);
+      if (k) { e.preventDefault(); keys[k] = false; }
+    });
+
+    function updateMousePos(ev) {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      mouse.x = Math.max(0, Math.min(E.W, (ev.clientX - rect.left) * (E.W / rect.width)));
+      mouse.y = Math.max(0, Math.min(E.H, (ev.clientY - rect.top) * (E.H / rect.height)));
+      mouse.active = true;
+    }
+
+    canvas.addEventListener("mousemove", ev => {
+      if (!humanEnabled) return;
+      updateMousePos(ev);
+    });
+    canvas.addEventListener("mousedown", ev => {
+      if (!humanEnabled) return;
+      updateMousePos(ev);
+      if (ev.button === 0) {
+        mouse.leftDown = true;
+        mouse.fireQueued = true;
+      } else if (ev.button === 2) {
+        mouse.rightDown = true;
+      }
+    });
+    window.addEventListener("mouseup", ev => {
+      if (ev.button === 0) mouse.leftDown = false;
+      if (ev.button === 2) mouse.rightDown = false;
+    });
+    canvas.addEventListener("mouseleave", () => {
+      mouse.active = false;
+      mouse.leftDown = false;
+      mouse.rightDown = false;
+    });
+    canvas.addEventListener("contextmenu", ev => {
+      if (humanEnabled) ev.preventDefault();
+    });
+
+    function getHumanAction() {
+      const tk = match && match.tanks ? match.tanks[activeCount - 1] : null;
+      let rot = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+      let mov = (keys.up ? 1 : 0) - (keys.down ? 1 : 0);
+      const hasKbDrive = rot !== 0 || mov !== 0;
+
+      if (!hasKbDrive && mouse.active && tk && tk.alive) {
+        const dx = mouse.x - tk.x;
+        const dy = mouse.y - tk.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 6) {
+          const desired = Math.atan2(dy, dx);
+          const diff = E.angleDiff(desired, tk.angle);
+          if (Math.abs(diff) > 0.045) rot = diff > 0 ? 1 : -1;
+          if (mouse.rightDown) {
+            mov = -1;
+          } else if (dist > 26 && Math.abs(diff) < 1.15) {
+            mov = 1;
+          }
+        } else if (mouse.rightDown) {
+          mov = -1;
+        }
+      }
+
+      const shoot = keys.shoot || mouse.leftDown || mouse.fireQueued;
+      mouse.fireQueued = false;
+      return { rot, mov, shoot };
+    }
+
+    const FIXED_MS = 1000 / 60;
+    let lastRaf = performance.now();
+    let accumMs = 0;
+
+    function loop(now) {
+      const dt = Math.min(50, Math.max(0, now - lastRaf));
+      lastRaf = now;
+
+      if (!paused && !roundDonePending) {
+        accumMs += dt * speedMul;
+        let safety = 0;
+        while (accumMs >= FIXED_MS && safety < 8) {
+          accumMs -= FIXED_MS;
+          safety++;
+          const humanAct = humanEnabled ? getHumanAction() : null;
+
+          const res = match.step(humanAct);
+          if (res.events && res.events.length > 0) {
+            for (const ev of res.events) spawnBurst(ev.x, ev.y, ev.color);
+            renderScoreUI();
+          }
+          if (res.done) {
+            roundDonePending = true;
+            const toast = document.getElementById("roundToast");
+            toast.textContent = res.winnerIdx !== null
+              ? `${match.fighters[res.winnerIdx].name} 吃鸡胜出！`
+              : "全员淘汰 · 平局";
+            toast.style.display = "block";
+            renderScoreUI();
+            setTimeout(() => advanceRound(true), 650);
+            break;
+          }
+        }
+        if (safety >= 8) accumMs = 0;
+      } else {
+        accumMs = 0;
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx; p.y += p.vy;
+        p.vx *= 0.94; p.vy *= 0.94;
+        p.life -= p.decay;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+
+      drawFrame();
+      updateClock();
+      requestAnimationFrame(loop);
+    }
+
+    resetMatch();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
